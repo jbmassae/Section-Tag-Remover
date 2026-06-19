@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Section Tag Line Remover</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        h1 {
+            text-align: center;
+            color: #00d4ff;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 24px;
+            font-size: 14px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .editor-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .panel {
+            display: flex;
+            flex-direction: column;
+        }
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        label {
+            font-weight: 500;
+            color: #aaa;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .stats {
+            font-size: 12px;
+            color: #666;
+        }
+        textarea {
+            width: 100%;
+            height: 500px;
+            background: #0f0f1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 13px;
+            padding: 16px;
+            resize: vertical;
+            line-height: 1.5;
+        }
+        textarea:focus {
+            outline: none;
+            border-color: #00d4ff;
+            box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.1);
+        }
+        textarea::placeholder {
+            color: #555;
+        }
+        .btn-row {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        button {
+            background: #00d4ff;
+            color: #000;
+            border: none;
+            padding: 12px 28px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        button:hover {
+            background: #00b8e6;
+            transform: translateY(-1px);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        .btn-secondary {
+            background: #333;
+            color: #eee;
+        }
+        .btn-secondary:hover {
+            background: #444;
+        }
+        .removed-lines {
+            margin-top: 20px;
+            padding: 16px;
+            background: #0f0f1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+        }
+        .removed-lines h3 {
+            margin: 0 0 12px 0;
+            color: #ff6b6b;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .removed-list {
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            color: #888;
+        }
+        .removed-item {
+            padding: 4px 8px;
+            background: rgba(255, 107, 107, 0.1);
+            border-radius: 4px;
+            margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .empty-state {
+            color: #555;
+            font-style: italic;
+        }
+        @media (max-width: 800px) {
+            .editor-grid {
+                grid-template-columns: 1fr;
+            }
+            textarea {
+                height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Section Tag Line Remover</h1>
+        <p class="subtitle">Removes all lines containing &lt;section or &lt;/section tags from HTML</p>
+        
+        <div class="editor-grid">
+            <div class="panel">
+                <div class="panel-header">
+                    <label for="input">Input HTML</label>
+                    <span class="stats" id="inputStats">0 lines</span>
+                </div>
+                <textarea id="input" placeholder="Paste your HTML code here..."></textarea>
+            </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <label for="output">Output HTML</label>
+                    <span class="stats" id="outputStats">0 lines</span>
+                </div>
+                <textarea id="output" readonly placeholder="Cleaned HTML will appear here..."></textarea>
+            </div>
+        </div>
+        
+        <div class="btn-row">
+            <button onclick="processHTML()">Remove Section Lines</button>
+            <button class="btn-secondary" onclick="copyOutput()">Copy Output</button>
+            <button class="btn-secondary" onclick="clearAll()">Clear</button>
+        </div>
+        
+        <div class="removed-lines">
+            <h3>Removed Lines (<span id="removedCount">0</span>)</h3>
+            <div class="removed-list" id="removedList">
+                <div class="empty-state">No lines removed yet</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const inputEl = document.getElementById('input');
+        const outputEl = document.getElementById('output');
+        const inputStats = document.getElementById('inputStats');
+        const outputStats = document.getElementById('outputStats');
+        const removedList = document.getElementById('removedList');
+        const removedCount = document.getElementById('removedCount');
+
+        inputEl.addEventListener('input', updateInputStats);
+
+        function updateInputStats() {
+            const lines = inputEl.value.split('\n').length;
+            inputStats.textContent = `${lines} line${lines !== 1 ? 's' : ''}`;
+        }
+
+        function processHTML() {
+            const input = inputEl.value;
+            const lines = input.split('\n');
+            const kept = [];
+            const removed = [];
+
+            lines.forEach((line, index) => {
+                // Check if line contains <section or </section (case insensitive)
+                if (/<\/?section/i.test(line)) {
+                    removed.push({ lineNum: index + 1, content: line });
+                } else {
+                    kept.push(line);
+                }
+            });
+
+            outputEl.value = kept.join('\n');
+            outputStats.textContent = `${kept.length} line${kept.length !== 1 ? 's' : ''}`;
+            removedCount.textContent = removed.length;
+
+            if (removed.length === 0) {
+                removedList.innerHTML = '<div class="empty-state">No section lines found</div>';
+            } else {
+                removedList.innerHTML = removed.map(r => 
+                    `<div class="removed-item" title="${escapeHtml(r.content)}">Line ${r.lineNum}: ${escapeHtml(r.content.trim().substring(0, 100))}${r.content.length > 100 ? '...' : ''}</div>`
+                ).join('');
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function copyOutput() {
+            outputEl.select();
+            document.execCommand('copy');
+            
+            const btn = event.target;
+            const original = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => btn.textContent = original, 1500);
+        }
+
+        function clearAll() {
+            inputEl.value = '';
+            outputEl.value = '';
+            inputStats.textContent = '0 lines';
+            outputStats.textContent = '0 lines';
+            removedCount.textContent = '0';
+            removedList.innerHTML = '<div class="empty-state">No lines removed yet</div>';
+        }
+    </script>
+</body>
+</html>
